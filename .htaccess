@@ -1,13 +1,21 @@
+# Used when the web root points at the project folder instead of /public
+# (shared hosting / cPanel). Everything is served from /public; nothing
+# outside it (.env, storage/, vendor/, .git/ ...) is ever reachable.
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
 <IfModule mod_rewrite.c>
-# That was ONLY to protect you from 500 errors
-# if your server did not have mod_rewrite enabled
+    RewriteEngine On
 
-RewriteEngine On
-# RewriteBase /
-# NOT needed unless you're using mod_alias to redirect
+    # Hidden files and folders (.env, .git, .history ...) anywhere: refuse.
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
-RewriteCond %{REQUEST_URI} !/public
-RewriteRule ^(.*)$ public/$1 [L]
-# Direct all requests to /public folder
+    # Already inside public/: let public/.htaccess handle it.
+    RewriteRule ^public/ - [L]
 
+    # Everything else goes to public/.
+    RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

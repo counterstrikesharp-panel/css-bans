@@ -25,9 +25,22 @@ class LoginController extends Controller
     /**
      * @return \Illuminate\Http\RedirectResponse
      */
-    public function handleSteamCallback()
+    public function handleSteamCallback(Request $request)
     {
         try {
+            // A Steam login made on another site (return_to = that site) must
+            // not be accepted here: Steam signs it as valid for any verifier.
+            $returnTo = (string) $request->query('openid_return_to', '');
+            $returnHost = strtolower((string) parse_url($returnTo, PHP_URL_HOST));
+            $ownHosts = array_filter(array_map('strtolower', [
+                $request->getHost(),
+                (string) parse_url((string) env('APP_URL'), PHP_URL_HOST),
+                (string) parse_url((string) env('STEAM_REDIRECT_URI'), PHP_URL_HOST),
+            ]));
+            if ($returnHost === '' || !in_array($returnHost, $ownHosts, true)) {
+                return redirect()->route('home')->with('error', __('admins.steamAuthError'));
+            }
+
             $steamUser = Socialite::driver('steam')->user();
 
             if ($steamUser) {
@@ -46,6 +59,7 @@ class LoginController extends Controller
                     $user->save();
                 }
                 Auth::login($user);
+                $request->session()->regenerate();
                 try {
                     if(env('RANKS') == 'Enabled') {
                         ModuleHelper::useConnection('Ranks');

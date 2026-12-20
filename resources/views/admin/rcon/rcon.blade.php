@@ -61,7 +61,7 @@
                         </div>
                         <div class="col-md-4">
 
-                            <label>{{ __('admins.rconPassword') }}</label> <input type="password" name="password" required value="{{ !empty(\App\Models\SaServer::where('id', $serverId)->first()->rcon?->password) ? Illuminate\Support\Facades\Crypt::decrypt(\App\Models\SaServer::where('id', $serverId)->first()->rcon?->password): ''}}" class="form-control"/>
+                            <label>{{ __('admins.rconPassword') }}</label> <input type="password" name="password" required value="{{ \App\Models\Rcon\Rcon::plainPassword(\App\Models\SaServer::where('id', $serverId)->first()?->rcon?->password) }}" class="form-control"/>
                         </div>
                     </div>
                     <div>

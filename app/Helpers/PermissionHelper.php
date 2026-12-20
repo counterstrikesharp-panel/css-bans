@@ -23,6 +23,27 @@ class PermissionsHelper
         return false;
     }
 
+    /**
+     * True if this Steam ID holds @css/root directly or through a group.
+     */
+    public static function steamIdIsRoot(string $steamId): bool
+    {
+        $adminIds = \App\Models\SaAdmin::where('player_steamid', $steamId)->pluck('id');
+        if (\App\Models\SaAdminsFlags::whereIn('admin_id', $adminIds)->where('flag', '@css/root')->exists()) {
+            return true;
+        }
+        $groupIds = \App\Models\SaAdmin::where('player_steamid', $steamId)->whereNotNull('group_id')->pluck('group_id');
+        return self::groupsContainRoot($groupIds->all());
+    }
+
+    public static function groupsContainRoot(array $groupIds): bool
+    {
+        if (empty($groupIds)) {
+            return false;
+        }
+        return \App\Models\SaGroupsFlags::whereIn('group_id', $groupIds)->where('flag', '@css/root')->exists();
+    }
+
     public static function hasAdminCreatePermission()
     {
         // Get the authenticated user

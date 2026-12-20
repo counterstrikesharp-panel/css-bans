@@ -105,20 +105,15 @@ Route::middleware(['checkSetup'])->group(function () {
 /**
  * Setup
  */
-Route::get('/requirement', function () {
-    if (env('SETUP') === 'true') {
-        return redirect('/');
-    }
-    return view('requirement');
-})->name('requirement');
-Route::get('/setup', function () {
-    if (env('SETUP') === true) {
-        return redirect('/');
-    }
-    return view('setup');
+Route::middleware(['setup.pending'])->group(function () {
+    Route::get('/requirement', function () {
+        return view('requirement');
+    })->name('requirement');
+    Route::get('/setup', function () {
+        return view('setup');
+    });
+    Route::post('/setup', [ServerController::class, 'setup'])->middleware('throttle:10,1');
 });
-
-Route::post('/setup', [ServerController::class, 'setup']);
 Route::get('/logs', [LogViewerController::class, 'show'])->middleware('superadmin')->name('log-viewer');
 Route::get('/rcon/{server_id?}', [RconController::class, 'index'])->middleware('superadmin')->name('rcon');
 Route::post('/rcon/{server_id}', [RconController::class, 'execute'])->middleware('superadmin')->name('rcon.execute');
@@ -143,7 +138,7 @@ Route::post('/weapons/music/apply', [WeaponSkinController::class, 'applyMusic'])
 Route::post('/weapons/pins/apply', [WeaponSkinController::class, 'applyPin'])->name('weapons.pin.apply')->middleware('auth');
 
 Route::get('/weapons/knives', [WeaponSkinController::class, 'knives'])->name('weapons.knives');
-Route::post('/weapons/knives/apply', [WeaponSkinController::class, 'applyKnife'])->name('weapons.knives.apply');
+Route::post('/weapons/knives/apply', [WeaponSkinController::class, 'applyKnife'])->name('weapons.knives.apply')->middleware('auth');
 Route::get('/weapons/loadKnives/{type}', [WeaponSkinController::class, 'loadKnives'])->name('weapons.loadKnives');
 
 Route::get('/agents/skins', [WeaponSkinController::class, 'agents'])->name('agents')->middleware('auth');

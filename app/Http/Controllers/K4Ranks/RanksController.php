@@ -42,11 +42,12 @@ class RanksController extends Controller
         ModuleHelper::useConnection('Ranks');
 
         // Extract parameters sent by DataTables
-        $start = $request->input('start');
-        $length = $request->input('length');
+        $start = max(0, (int) $request->input('start'));
+        $length = min(100, max(1, (int) $request->input('length', 10)));
         $searchValue = $request->input('search.value');
         $orderColumn = $request->input('order.0.column');
-        $orderDirection = $request->input('order.0.dir');
+        // Goes into orderByRaw(): only ever "asc" or "desc" (was SQL injection)
+        $orderDirection = strtolower((string) $request->input('order.0.dir')) === 'asc' ? 'asc' : 'desc';
 
         // Get the flag to determine whether to use old or new logic
         $useOldLogic = env('K4LegacySupport', 'no') == 'yes' ? true : false;
@@ -126,7 +127,7 @@ class RanksController extends Controller
                 // Old Logic
                 $formattedData[] = [
                     "position" => $player->position,
-                    "name" => $player->name,
+                    "name" => e($player->name),
                     "player_steamid" => $player->steam_id,
                     "points" => CommonHelper::getCSRatingImage($player->points),
                     "rank" => CommonHelper::getCSRankImage($player->rank),
@@ -148,11 +149,11 @@ class RanksController extends Controller
                 $playerRank = $player['K4-Zenith-Ranks.storage'];
                 $player->player_steamid = $player->steam_id;
                 $response = CommonHelper::steamProfile($player);
-                $serverId = Crypt::encrypt(Session::get('Ranks_server'));
+                $serverId = (int) Session::get('Ranks_server');
                 $formattedData[] = [
                     "profile" =>  env('VITE_SITE_DIR')."/ranks/profile/$player->player_steamid/$serverId",
                     "position" => $player->position,
-                    "name" => !empty($response['response']['players'][0]['personaname']) ? $response['response']['players'][0]['personaname'] : 'Profile',
+                    "name" => e(!empty($response['response']['players'][0]['personaname']) ? $response['response']['players'][0]['personaname'] : 'Profile'),
                     "player_steamid" => $player->steam_id,
                     "points" => CommonHelper::getCSRatingImage($playerRank['Points']),
                     "rank" => CommonHelper::getCSRankImage($playerRank['Rank'] ?? 'N/A'),
@@ -183,11 +184,12 @@ class RanksController extends Controller
     {
         ModuleHelper::useConnection('Ranks');
 
-        $start = $request->input('start');
-        $length = $request->input('length');
+        $start = max(0, (int) $request->input('start'));
+        $length = min(100, max(1, (int) $request->input('length', 10)));
         $searchValue = $request->input('search.value');
         $orderColumn = $request->input('order.0.column');
-        $orderDirection = $request->input('order.0.dir');
+        // Goes into orderByRaw(): only ever "asc" or "desc" (was SQL injection)
+        $orderDirection = strtolower((string) $request->input('order.0.dir')) === 'asc' ? 'asc' : 'desc';
 
         $query = ZenithPlayerStorage::selectRaw('*, (SELECT COUNT(*) + 1 FROM zenith_player_storage AS zps WHERE CAST(JSON_EXTRACT(zps.`K4-Zenith-TimeStats.storage`, "$.TotalPlaytime") AS UNSIGNED) > CAST(JSON_EXTRACT(zenith_player_storage.`K4-Zenith-TimeStats.storage`, "$.TotalPlaytime") AS UNSIGNED)) AS `position`');
 
@@ -249,11 +251,11 @@ class RanksController extends Controller
             $playerTime = $player['K4-Zenith-TimeStats.storage'];
             $player->player_steamid = $player->steam_id;
             $response = CommonHelper::steamProfile($player);
-            $serverId = Crypt::encrypt(Session::get('Ranks_server'));
+            $serverId = (int) Session::get('Ranks_server');
             $formattedData[] = [
                 "profile" =>  env('VITE_SITE_DIR')."/ranks/profile/$player->player_steamid/$serverId",
                 "position" => $player->position,
-                "name" => !empty($response['response']['players'][0]['personaname']) ? $response['response']['players'][0]['personaname'] : 'Profile',
+                "name" => e(!empty($response['response']['players'][0]['personaname']) ? $response['response']['players'][0]['personaname'] : 'Profile'),
                 "player_steamid" => $player->steam_id,
                 "playtime" => number_format(CarbonInterval::minutes($playerTime['TotalPlaytime'] ?? 0)->totalHours, 2),
                 "kills" => $playerData['Kills'] ?? 0,

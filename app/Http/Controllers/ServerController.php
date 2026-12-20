@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\PermissionsHelper;
+use App\Helpers\SetupHelper;
 use App\Models\SaAdmin;
 use App\Models\SaAdminsFlags;
 use App\Models\SaBan;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ServerController extends Controller
 {
@@ -84,19 +86,19 @@ class ServerController extends Controller
                     }
                     $formattedServer = [
                         'id' => $server->id,
-                        'name' => $server->hostname.$banned,
-                        'ip' => $serverIp,
-                        'port' => $serverPort,
-                        'players' => $serverDetails['players'] . "/" . $serverDetails['max_players'],
-                        'map' => $serverDetails['map'],
-                        'connect_button' => '<a class="btn btn-success" href="steam://connect/' . $serverIp . ':' . $serverPort . '">' . __('dashboard.connect') . '</a>',
+                        'name' => e($server->hostname).$banned,
+                        'ip' => e($serverIp),
+                        'port' => (int) $serverPort,
+                        'players' => (int) $serverDetails['players'] . "/" . (int) $serverDetails['max_players'],
+                        'map' => e($serverDetails['map']),
+                        'connect_button' => '<a class="btn btn-success" href="steam://connect/' . e($serverIp) . ':' . (int) $serverPort . '">' . __('dashboard.connect') . '</a>',
                     ];
                 } else {
                     $formattedServer = [
                         'id' => $server->id,
-                        'name' => $server->hostname,
-                        'ip' => $serverIp,
-                        'port' => $serverPort,
+                        'name' => e($server->hostname),
+                        'ip' => e($serverIp),
+                        'port' => (int) $serverPort,
                         'players' => '0',
                         'map' => '<h6><span class="badge badge-danger">' . __('dashboard.offline') . '</span></h6>',
                         'connect_button' => '<h6><span class="badge badge-danger">' . __('dashboard.offline') . '</span></h6>'
@@ -106,9 +108,9 @@ class ServerController extends Controller
                 Log::error('Steam Web API Error: ' . $e->getMessage());
                 $formattedServer = [
                     'id' => $server->id,
-                    'name' => $server->hostname,
-                    'ip' => $serverIp,
-                    'port' => $serverPort,
+                    'name' => e($server->hostname),
+                    'ip' => e($serverIp),
+                    'port' => (int) $serverPort,
                     'players' => '0',
                     'map' => '<h6><span class="badge badge-danger">' . __('dashboard.offline') . '</span></h6>',
                     'connect_button' => '<h6><span class="badge badge-danger">' . __('dashboard.offline') . '</span></h6>'
@@ -181,44 +183,67 @@ class ServerController extends Controller
 
     public function setup(Request $request)
     {
-        $request->validate([
-            'APP_URL' => 'required|url',
-            'APP_NAME' => 'required|string',
-            'DB_HOST' => 'required|string',
-            'DB_DATABASE' => 'required|string',
-            'DB_USERNAME' => 'required|string',
-            'DB_PASSWORD' => 'required|string',
-            'STEAM_CLIENT_SECRET' => 'required|string',
+        // Routes already block this once installed; check again so the
+        // installer can never rewrite .env on a live panel.
+        if (SetupHelper::isInstalled()) {
+            abort(403, 'Setup has already been completed.');
+        }
+
+        $validated = $request->validate([
+            'APP_URL' => 'required|url|max:255',
+            'APP_NAME' => 'required|string|max:100',
+            'DB_HOST' => 'required|string|max:255',
+            'DB_DATABASE' => 'required|string|max:64',
+            'DB_USERNAME' => 'required|string|max:64',
+            'DB_PASSWORD' => 'required|string|max:255',
+            'STEAM_CLIENT_SECRET' => 'required|string|max:64',
+            'STEAM_REDIRECT_URI' => 'nullable|url|max:255',
             'STEAM_ID_64' => 'required|string|digits:17',
-            'RCON_PASSWORD'=> 'required|string'
+            'RCON_PASSWORD'=> 'required|string|max:255'
         ]);
 
         try {
             config([
-                'database.connections.mysql.host' => $request->DB_HOST,
-                'database.connections.mysql.database' => $request->DB_DATABASE,
-                'database.connections.mysql.username' => $request->DB_USERNAME,
-                'database.connections.mysql.password' => $request->DB_PASSWORD,
+                'database.connections.mysql.host' => $validated['DB_HOST'],
+                'database.connections.mysql.database' => $validated['DB_DATABASE'],
+                'database.connections.mysql.username' => $validated['DB_USERNAME'],
+                'database.connections.mysql.password' => $validated['DB_PASSWORD'],
             ]);
 
             DB::connection()->getPdo();
 
+            // Only these keys are ever written, each on its own line with its
+            // value quoted; anything else in the request is ignored.
+            $envKeys = ['APP_URL', 'APP_NAME', 'DB_HOST', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD',
+                'STEAM_CLIENT_SECRET', 'STEAM_REDIRECT_URI', 'RCON_PASSWORD'];
+            $values = [];
+            foreach ($envKeys as $key) {
+                if (isset($validated[$key]) && $validated[$key] !== '') {
+                    $values[$key] = $validated[$key];
+                }
+            }
+            // Token for the /stats/player_count cron URL (used to be the CSRF token).
+            $values['_token'] = Str::random(40);
+            $values['ASSET_URL'] = $validated['APP_URL'];
+            // Release zips ship one APP_KEY for everybody: give this install its own.
+            $values['APP_KEY'] = 'base64:' . base64_encode(random_bytes(32));
+            $values['SETUP'] = 'true';
+            foreach ($values as $key => $value) {
+                SetupHelper::envLine($key, $value); // throws on bad input before anything is written
+            }
+
             $sqlFilePath = storage_path('app/cssbans.sql');
             $sql = file_get_contents($sqlFilePath);
             DB::unprepared($sql);
-            $envContent = File::get(base_path('.env'));
-            foreach ($request->all() as $key => $value) {
-                if($key !== 'STEAM_ID_64' && $key !== 'APP_NAME')
-                    $envContent .= "$key=$value\n";
-                if($key == 'APP_NAME')
-                    $envContent .= "$key='$value'\n";
+
+            foreach ($values as $key => $value) {
+                SetupHelper::setEnvValue($key, $value);
             }
-            $envContent .= "\nSETUP=true";
-            $envContent .= "\nASSET_URL=".$request->input('APP_URL');
-            File::put(base_path('.env'), $envContent);
+            SetupHelper::markInstalled();
+
             foreach(SaServer::all() as $server) {
                 $admin = new SaAdmin();
-                $admin->player_steamid = $request->input('STEAM_ID_64');
+                $admin->player_steamid = $validated['STEAM_ID_64'];
                 $admin->player_name = 'Admin';
                 $admin->immunity = 1;
                 $admin->server_id = $server->id;
@@ -231,20 +256,31 @@ class ServerController extends Controller
                 $adminFlag->flag = '@css/root';
                 $adminFlag->save();
             }
-            return redirect()->route('home')->with('success', 'Environment variables updated successfully. Database connection established. Tables imported.');
+            return redirect('/')->with('success', 'Environment variables updated successfully. Database connection established. Tables imported.');
         } catch (\Exception $e) {
-            return redirect()->back()->withInput()->withErrors(['error' => 'Setup failed: ' . $e->getMessage()]);
+            Log::error('setup.error ' . $e->getMessage());
+            return redirect()->back()->withInput($request->except(['DB_PASSWORD', 'RCON_PASSWORD', 'STEAM_CLIENT_SECRET']))
+                ->withErrors(['error' => 'Setup failed: ' . $e->getMessage()]);
         }
     }
 
     public function serverPlayerAction(Request $request) {
-        $requestType = $request->input('action');
-        $playerName = $request->input('name');
-        $serverId = $request->input('serverId');
-        $reason = $request->input('reason');
+        $validated = $request->validate([
+            'action' => 'required|in:ban,kick,mute',
+            'name' => 'required|string|max:128',
+            'serverId' => 'required|integer|exists:sa_servers,id',
+            'reason' => 'nullable|string|max:255',
+        ]);
+        $requestType = $validated['action'];
+        $playerName = $this->rconArgument($validated['name']);
+        $serverId = (string) $validated['serverId'];
+        $reason = $this->rconArgument($validated['reason'] ?? '');
+        if ($playerName === '') {
+            abort(422, 'Invalid player name.');
+        }
         switch ($requestType){
             case "ban":
-                if(PermissionsHelper::hasUnBanPermission())
+                if(PermissionsHelper::hasBanPermission())
                     return $this->executeCommand('css_ban "' . $playerName . '" 1440 "' . $reason . '"', $serverId);
                 break;
             case "kick":
@@ -255,8 +291,18 @@ class ServerController extends Controller
                 if(PermissionsHelper::hasMutePermission())
                     return $this->executeCommand('css_mute "' . $playerName . '" 1440 "' . $reason . '"', $serverId);
                 break;
-            default: abort(403);
         }
+        abort(403);
+    }
+
+    /**
+     * Player names and reasons go inside a quoted console argument. A quote,
+     * a semicolon or a line break would end it and start a new console
+     * command, so those are removed.
+     */
+    private function rconArgument(string $value): string
+    {
+        return trim(preg_replace('/["\';\x00-\x1F\x7F]/', '', $value));
     }
 
     private function executeCommand(string $command, string $serverId)
@@ -336,9 +382,10 @@ class ServerController extends Controller
     {
         $token = $request->query('token');
 
-        // Validate the token
-        if ($token !== env('_token')) {
-            Log::warning('Unauthorized access attempt with token: ' . $token);
+        // Validate the token (an unset token must not match an absent one)
+        $expected = (string) env('_token');
+        if ($expected === '' || !is_string($token) || !hash_equals($expected, $token)) {
+            Log::warning('Unauthorized player_count request from ' . $request->ip());
             return response()->json(['status' => 'error', 'message' => 'Invalid API token'], 403);
         }
         $servers = SaServer::has('visible')->get();

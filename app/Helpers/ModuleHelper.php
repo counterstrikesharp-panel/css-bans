@@ -20,7 +20,7 @@ class ModuleHelper
                 Session::put($moduleName . '_server', $setting->id);
             } else {
                 if (!empty($serverId)) {
-                    $serverId = Crypt::decrypt($serverId);
+                    $serverId = self::parseServerId($serverId);
                     Session::put($moduleName . '_server', $serverId);
                 }
                 $setting = ModuleServerSetting::where('module_name', $moduleName)
@@ -48,5 +48,29 @@ class ModuleHelper
         }
 
         DB::setDefaultConnection('mysqlranks');
+    }
+
+    /**
+     * Module server ids arrive from the query string / URL. They used to be
+     * passed through Crypt::decrypt(), which unserialize()s attacker input
+     * (remote code execution with a known APP_KEY). Only plain integers are
+     * accepted now; old links carrying an encrypted id are still read, but
+     * without unserialize().
+     */
+    public static function parseServerId($value): int
+    {
+        $value = (string) $value;
+        if (ctype_digit($value)) {
+            return (int) $value;
+        }
+        try {
+            $plain = Crypt::decryptString($value);
+        } catch (\Throwable $e) {
+            throw new \InvalidArgumentException('Invalid module server id');
+        }
+        if (preg_match('/^i:(\d+);$/', $plain, $m) || preg_match('/^s:\d+:"(\d+)";$/', $plain, $m)) {
+            return (int) $m[1];
+        }
+        throw new \InvalidArgumentException('Invalid module server id');
     }
 }

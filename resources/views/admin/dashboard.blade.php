@@ -63,7 +63,7 @@
                     @if(!empty($updates))
                         <h1>{{ __('dashboard.newUpdatesAvailable') }}</h1>
                         <p>Version: {{ $updates['version'] }}</p>
-                        <div>{!! $updates['notes'] !!}</div>
+                        <div>{!! nl2br(e(trim(html_entity_decode(strip_tags(preg_replace('#<(br\s*/?|/p|/li|/h[1-6]|/div)>#i', "\n", (string) $updates['notes'])))))) !!}</div>
                     @else
                         {{ __('dashboard.versionText') }} {{config('app.version')}}.
                     @endif
@@ -152,7 +152,7 @@
                         <select class="form-select" id="serverSelect">
                             @foreach ($servers as $server)
                                 <option
-                                    {{$server->id == Session::get('Ranks_server') ? 'selected': ''}} value="{{ Crypt::encrypt($server->id) }}">
+                                    {{$server->id == Session::get('Ranks_server') ? 'selected': ''}} value="{{ (int) $server->id }}">
                                     {{ $server->name }}
                                 </option>
                             @endforeach

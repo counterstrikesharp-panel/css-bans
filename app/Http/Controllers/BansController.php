@@ -68,23 +68,23 @@ class BansController extends Controller
                 if (empty($ban->player_steamid))
                     $ban->player_steamid = $ban->id;
                 if (PermissionsHelper::hasUnBanPermission($ban->server_id) && $ban->status == 'ACTIVE') {
-                    $unbanAction = "<button class='btn btn-success btn-sm unban-btn' data-player-steamid='{$ban->player_steamid}'><i class='fas fa-ban'></i></button>";
+                    $unbanAction = "<button class='btn btn-success btn-sm unban-btn' data-player-steamid='" . e($ban->player_steamid) . "'><i class='fas fa-ban'></i></button>";
                 }
             }
             $response = CommonHelper::steamProfile($ban);
             $formattedData[] = [
                 "id" => $ban->id,
-                "player_steamid" => $ban->player_steamid,
-                "player_name" => $ban->player_name,
-                "player_ip" => (PermissionsHelper::isSuperAdmin()) ? $ban->player_ip : '*****',
-                'avatar' => !empty($response['response']['players'][0]['avatar']) ? $response['response']['players'][0]['avatar'] : 'https://mdbootstrap.com/img/Photos/Avatars/img(32).jpg' ,
-                "admin_steamid" => $ban->admin_steamid,
-                "admin_name" => $ban->admin_name,
-                "reason" => $ban->reason,
+                "player_steamid" => e($ban->player_steamid),
+                "player_name" => e($ban->player_name),
+                "player_ip" => (PermissionsHelper::isSuperAdmin()) ? e($ban->player_ip) : '*****',
+                'avatar' => e(!empty($response['response']['players'][0]['avatar']) ? $response['response']['players'][0]['avatar'] : 'https://mdbootstrap.com/img/Photos/Avatars/img(32).jpg'),
+                "admin_steamid" => e($ban->admin_steamid),
+                "admin_name" => e($ban->admin_name),
+                "reason" => e($ban->reason),
                 "duration" => $ban->duration == 0 && $ban->status != 'UNBANNED' ? "<h6><span class='badge badge-danger'>" . __('dashboard.permanent') . "</span></h6>" : CommonHelper::minutesToTime($ban->duration),
                 "ends" => $ban->ends,
                 "created" => $ban->created,
-                "server_id" => $ban->server?->hostname,
+                "server_id" => e($ban->server?->hostname),
                 'action' => $unbanAction." ".$editAction,
                 "status" => $ban->status == 'ACTIVE' ? "<h6><span class='badge badge-success'>" . __('dashboard.active') . "</span></h6>" : ($ban->status == 'UNBANNED' ? "<h6><span class='badge badge-primary'>" . __('dashboard.unbanned') . "</span></h6>" : "<h6><span class='badge badge-danger'>" . __('dashboard.expired') . "</span></h6>"),
             ];

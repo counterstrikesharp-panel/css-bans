@@ -37,7 +37,7 @@ class RconController extends Controller
             $rconServer = new Rcon();
             if($server->rcon()->doesntExist()){
                 $rconServer->server_id = $server->id;
-                $rconServer->password = Crypt::encrypt($validated['password']);
+                $rconServer->password = Crypt::encryptString($validated['password']);
                 $rconServer->save();
             }
             return redirect()->route('rcon')->with(
