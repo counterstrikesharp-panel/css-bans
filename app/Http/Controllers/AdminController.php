@@ -36,6 +36,14 @@ class AdminController extends Controller
     public function store(StoreAdminRequest $request)
     {
         $validatedData = $request->validated();
+        if (!PermissionsHelper::isSuperAdmin()) {
+            // Only root may hand out root, or touch an existing root admin.
+            $grantsRoot = Permission::whereIn('id', $validatedData['permissions'] ?? [])->where('permission', '@css/root')->exists()
+                || PermissionsHelper::groupsContainRoot($validatedData['groups'] ?? []);
+            if ($grantsRoot || PermissionsHelper::steamIdIsRoot((string) $validatedData['steam_id'])) {
+                abort(403, 'Only a root admin can grant or change root access.');
+            }
+        }
         try {
             if(in_array('all', $validatedData['server_ids'])) {
                 $validatedData['server_ids'] = SaServer::all()->pluck('id')->toArray();
@@ -197,12 +205,12 @@ class AdminController extends Controller
             }
             $formattedData[] = [
                 "id" => $admin->id,
-                "player_steamid" => $admin->player_steamid,
-                "player_name" => $admin->player_name,
+                "player_steamid" => e($admin->player_steamid),
+                "player_name" => e($admin->player_name),
                 "ends" => empty($admin->ends) ? "<h6><span class='badge badge-primary'>" . __('Never Expires') . "</span></h6>" : $admin->ends,
                 "created" => $admin->created,
-                "flags" => $admin->flags,
-                "hostnames" => $admin->hostnames,
+                "flags" => e($admin->flags),
+                "hostnames" => e($admin->hostnames),
                 'actions' => $actions,
             ];
         }
@@ -260,6 +268,14 @@ class AdminController extends Controller
             'groups' => 'required_without:permissions|array',
             'player_name' => 'required',
         ]);
+
+        if (!PermissionsHelper::isSuperAdmin()) {
+            $grantsRoot = in_array('@css/root', $validated['permissions'] ?? [], true)
+                || PermissionsHelper::groupsContainRoot($validated['groups'] ?? []);
+            if ($grantsRoot || PermissionsHelper::steamIdIsRoot((string) $player_steam)) {
+                abort(403, 'Only a root admin can grant or change root access.');
+            }
+        }
         
         if(!empty($validated['groups'])){
             // migrate
@@ -380,6 +396,7 @@ class AdminController extends Controller
 
     public function showDeleteForm($player_steam)
     {
+        $this->authorizeAdminDelete((string) $player_steam);
         $admin = SaAdmin::where('player_steamid', $player_steam)->firstOrFail();
         $servers = SaServer::all();
         return view('admin.admins.delete', compact('admin', 'servers'));
@@ -387,6 +404,7 @@ class AdminController extends Controller
 
     public function delete(Request $request, $player_steam)
     {
+        $this->authorizeAdminDelete((string) $player_steam);
         $validated = $request->validate([
             'server_ids' => 'required|array',
         ]);
@@ -413,6 +431,20 @@ class AdminController extends Controller
         }
 
         return redirect()->route('admins.list')->with('success', __('admins.deltedSuccesfully'));
+    }
+
+    /**
+     * The admin route group lets in anyone with create OR edit rights; deleting
+     * needs the delete right, and only root may delete a root admin.
+     */
+    private function authorizeAdminDelete(string $playerSteam): void
+    {
+        if (PermissionsHelper::isSuperAdmin()) {
+            return;
+        }
+        if (!PermissionsHelper::hasAdminDeletePermission() || PermissionsHelper::steamIdIsRoot($playerSteam)) {
+            abort(403, 'Unauthorized action.');
+        }
     }
 
     public function createGroup()
@@ -608,8 +640,8 @@ class AdminController extends Controller
             }
             $formattedData[] = [
                 "id" => $group->id,
-                "name" => "<span style='font-size: 12px;' class='badge badge-dark'>{$group->name}</span>",
-                "flags" => $group->flags ?: "No flags assigned",
+                "name" => "<span style='font-size: 12px;' class='badge badge-dark'>" . e($group->name) . "</span>",
+                "flags" => $group->flags ? e($group->flags) : "No flags assigned",
                 'actions' =>  $actions,
             ];
         }

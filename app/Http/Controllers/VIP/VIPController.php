@@ -83,14 +83,14 @@ class VIPController extends Controller
 
                 $formattedData[] = [
                     'id' => $vip->id,
-                    'name' => $vip->name,
-                    'player_nick' => $vip->name,
-                    'sid' => $serverName,
-                    'group' => $vip->group,
+                    'name' => e($vip->name),
+                    'player_nick' => e($vip->name),
+                    'sid' => e($serverName),
+                    'group' => e($vip->group),
                     'expires' => empty($vip->expires) ? "<h6><span class='badge badge-primary'>" . __('Never Expires') . "</span></h6>" : Carbon::createFromTimestamp($vip->expires)->toDateTimeString(),
                     'action' => $editAction . ' ' . $deleteAction,
-                    'steam_profile' => $steamProfileLink ? "<a href='$steamProfileLink' target='_blank'>$profileName</a>" : '',
-                    'avatar' => !empty($response['response']['players'][0]['avatar']) ? $response['response']['players'][0]['avatar'] : 'https://mdbootstrap.com/img/Photos/Avatars/img(32).jpg' ,
+                    'steam_profile' => $steamProfileLink ? "<a href='" . e($steamProfileLink) . "' target='_blank'>" . e($profileName) . "</a>" : '',
+                    'avatar' => e(!empty($response['response']['players'][0]['avatar']) ? $response['response']['players'][0]['avatar'] : 'https://mdbootstrap.com/img/Photos/Avatars/img(32).jpg'),
                     "last_seen" => Carbon::parse($vip->lastvisit)->diffForHumans()
                 ];
             }

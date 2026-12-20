@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 // app/Http/Controllers/SettingsController.php
 
+use App\Helpers\SetupHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Config;
@@ -57,13 +58,29 @@ class SettingsController extends Controller
         return view('settings.index', compact('settings'));
     }
 
+    /** Keys the settings page may change (the ones showSettings() displays). */
+    private const EDITABLE_KEYS = [
+        'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DISCORD_WEBHOOK',
+        'RANKS', 'VIP', 'SKINS', 'REPORTS', 'APPEALS', 'K4LegacySupport',
+        'DB_HOST_VIP', 'DB_DATABASE_VIP', 'DB_USERNAME_VIP', 'DB_PASSWORD_VIP', 'DB_PORT_VIP',
+        'DB_HOST_SKINS', 'DB_DATABASE_SKINS', 'DB_USERNAME_SKINS', 'DB_PASSWORD_SKINS', 'DB_PORT_SKINS',
+        'MAIL_HOST', 'MAIL_PORT', 'MAIL_USERNAME', 'MAIL_PASSWORD', 'MAIL_ENCRYPTION',
+    ];
+
     public function updateSettings(Request $request)
     {
-        $data = $request->except(['_token']);
+        $data = $request->only(self::EDITABLE_KEYS);
 
-        // Update the .env file or settings storage
-        foreach ($data as $key => $value) {
-            $this->setEnvironmentValue($key, $value);
+        try {
+            // Check every value first so a bad one leaves .env untouched.
+            foreach ($data as $key => $value) {
+                SetupHelper::envLine($key, $value);
+            }
+            foreach ($data as $key => $value) {
+                SetupHelper::setEnvValue($key, $value);
+            }
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
 
         \Artisan::call('config:clear');
@@ -105,22 +122,6 @@ class SettingsController extends Controller
         }
     }
 
-    private function setEnvironmentValue($key, $value)
-    {
-        $path = base_path('.env');
-
-        if (File::exists($path)) {
-            $fileContent = File::get($path);
-
-            if (strpos($fileContent, $key) !== false) {
-                $fileContent = preg_replace("/^{$key}=.*/m", "{$key}={$value}", $fileContent);
-            } else {
-                $fileContent .= "\n{$key}={$value}";
-            }
-
-            File::put($path, $fileContent);
-        }
-    }
 }
 
 

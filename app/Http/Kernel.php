@@ -79,6 +79,7 @@ class Kernel extends HttpKernel
         'permission.mute' => Mute::class,
         'permission.kick' => Kick::class,
         'checkSetup' => CheckSetupMiddleware::class,
+        'setup.pending' => \App\Http\Middleware\EnsureSetupPending::class,
         'admin' => Admin::class,
     ];
 }

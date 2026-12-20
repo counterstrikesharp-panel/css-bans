@@ -65,21 +65,21 @@ class MutesController extends Controller
                 if (empty($mute->player_steamid))
                     $mute->player_steamid = $mute->id;
                 if (PermissionsHelper::hasUnMutePermission($mute->server_id) && $mute->status == 'ACTIVE') {
-                    $unmuteAction = "<button class='btn btn-success btn-sm unmute-btn' data-player-steamid='{$mute->player_steamid}'><i class='fas fa-ban'></i></button>";
+                    $unmuteAction = "<button class='btn btn-success btn-sm unmute-btn' data-player-steamid='" . e($mute->player_steamid) . "'><i class='fas fa-ban'></i></button>";
                 }
             }
             $response = CommonHelper::steamProfile($mute);
             $formattedData[] = [
                 "id" => $mute->id,
-                "player_steamid" => $mute->player_steamid,
-                "player_name" => $mute->player_name,
-                'avatar' => !empty($response['response']['players'][0]['avatar']) ? $response['response']['players'][0]['avatar'] : 'https://mdbootstrap.com/img/Photos/Avatars/img(32).jpg' ,
-                "admin_steamid" => $mute->admin_steamid,
-                "admin_name" => $mute->admin_name,
-                "reason" => $mute->reason,
+                "player_steamid" => e($mute->player_steamid),
+                "player_name" => e($mute->player_name),
+                'avatar' => e(!empty($response['response']['players'][0]['avatar']) ? $response['response']['players'][0]['avatar'] : 'https://mdbootstrap.com/img/Photos/Avatars/img(32).jpg'),
+                "admin_steamid" => e($mute->admin_steamid),
+                "admin_name" => e($mute->admin_name),
+                "reason" => e($mute->reason),
                 "ends" => $mute->ends,
                 "created" => $mute->created,
-                "server_id" => $mute->server?->hostname,
+                "server_id" => e($mute->server?->hostname),
                 "status" => $mute->status == 'ACTIVE' ? "<h6><span class='badge badge-success'>" . __('dashboard.active') . "</span></h6>" : ($mute->status == 'UNMUTED' ? "<h6><span class='badge badge-primary'>" . __('dashboard.unmuted') . "</span></h6>" : "<h6><span class='badge badge-danger'>" . __('dashboard.expired') . "</span></h6>"),
                 'action' =>  $unmuteAction." ".$editAction,
                 "duration" => $mute->duration == 0 && $mute->status != 'UNMUTED' ? "<h6><span class='badge badge-danger'>" . __('dashboard.permanent') . "</span></h6>" : CommonHelper::minutesToTime($mute->duration),

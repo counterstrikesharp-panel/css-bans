@@ -77,18 +77,24 @@ class DashboardController extends Controller
     {
         $recentMutes = SaMute::orderBy('created', 'desc')->take(5)->get();
         foreach($recentMutes as $mute){
+            $mute->player_name = e($mute->player_name);
+            $mute->admin_name = e($mute->admin_name);
+            $mute->reason = e($mute->reason);
             $mute->ends = $mute->duration == 0 ? "<h6><span class='badge badge-danger'>" . __('dashboard.permanent') . "</span></h6>" : $mute->ends;
         }
-        return response()->json($recentMutes);
+        return response()->json($recentMutes->makeHidden(['player_ip']));
     }
 
     public function getBans()
     {
         $recentBans = SaBan::orderBy('created', 'desc')->take(5)->get();
         foreach($recentBans as $ban){
+            $ban->player_name = e($ban->player_name);
+            $ban->admin_name = e($ban->admin_name);
+            $ban->reason = e($ban->reason);
             $ban->ends = $ban->duration == 0 ? "<h6><span class='badge badge-danger'>" . __('dashboard.permanent') . "</span></h6>" : $ban->ends;
         }
-        return response()->json($recentBans);
+        return response()->json($recentBans->makeHidden(['player_ip']));
     }
 
     /**
@@ -145,7 +151,7 @@ class DashboardController extends Controller
             // New Logic
             $topPlayers = ZenithPlayerStorage::orderByRaw('CAST(JSON_UNQUOTE(JSON_EXTRACT(`K4-Zenith-Ranks.storage`, "$.Points")) AS UNSIGNED) DESC')                ->take(5)
                 ->get();
-            $serverId = Crypt::encrypt(Session::get('Ranks_server'));
+            $serverId = (int) Session::get('Ranks_server');
             foreach ($topPlayers as $player) {
                 $playerRank = $player['K4-Zenith-Ranks.storage'];
                 $playerStats = $player['K4-Zenith-Stats.storage'];
@@ -241,7 +247,7 @@ class DashboardController extends Controller
 
         foreach ($groupedData as $serverId => $intervalData) {
             $series = [
-                'name' => $allServers->where('id', $serverId)->value('hostname'),
+                'name' => e($allServers->where('id', $serverId)->value('hostname')),
                 'data' => []
             ];
 
@@ -283,7 +289,7 @@ class DashboardController extends Controller
                 $data[] = 0;
             }
             $seriesData[] = [
-                "name" => $allServers->where('id', $serverId)->value('hostname'),
+                "name" => e($allServers->where('id', $serverId)->value('hostname')),
                 'data'=> $data
             ];
         }
@@ -366,7 +372,7 @@ class DashboardController extends Controller
         $seriesData = [];
         foreach ($groupedData as $map => $intervalData) {
             $series = [
-                'name' => $map,  // Use map name instead of server hostname
+                'name' => e($map),  // Use map name instead of server hostname
                 'data' => []
             ];
 
@@ -407,7 +413,7 @@ class DashboardController extends Controller
         foreach ($missingMapData as $map) {
             $data = array_fill(0, count($intervals), 0);  // Fill with zeros for missing data
             $seriesData[] = [
-                "name" => $map,
+                "name" => e($map),
                 'data' => $data
             ];
         }

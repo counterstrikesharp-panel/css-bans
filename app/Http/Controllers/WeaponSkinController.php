@@ -153,8 +153,22 @@ class WeaponSkinController extends Controller
         return view('weapons.partials.weapon-types', ['skins' => $filteredSkins]);
     }
     
+    /**
+     * Skins are only ever applied to the logged-in player's own Steam ID;
+     * the steamid field in the request is ignored.
+     */
+    private function bindOwnSteamId(Request $request): void
+    {
+        $user = Auth::user();
+        if (!$user || empty($user->steam_id)) {
+            abort(401);
+        }
+        $request->merge(['steamid' => (string) $user->steam_id]);
+    }
+
     public function applySkin(Request $request)
     {
+        $this->bindOwnSteamId($request);
         $validator = Validator::make($request->all(), [
             'steamid' => 'required|string',
             'weapon_defindex' => 'required|integer',
@@ -427,6 +441,7 @@ class WeaponSkinController extends Controller
 
     public function applyAgent(Request $request)
     {
+        $this->bindOwnSteamId($request);
         $validator = Validator::make($request->all(), [
             'steamid' => 'required|string',
             'team' => 'required|integer',
@@ -457,6 +472,7 @@ class WeaponSkinController extends Controller
 
     public function applyGlove(Request $request)
     {
+        $this->bindOwnSteamId($request);
         $validator = Validator::make($request->all(), [
             'steamid' => 'required|string',
             'weapon_defindex' => 'required|integer',
@@ -530,6 +546,7 @@ class WeaponSkinController extends Controller
 
     public function applyMusic(Request $request)
     {
+        $this->bindOwnSteamId($request);
         $validated = $request->validate([
             'steamid' => 'required|string',
             'music_id' => 'required|integer',
@@ -551,6 +568,7 @@ class WeaponSkinController extends Controller
 
     public function applyPin(Request $request)
     {
+        $this->bindOwnSteamId($request);
         $validated = $request->validate([
             'steamid' => 'required|string',
             'id' => 'required|integer',
@@ -683,6 +701,7 @@ class WeaponSkinController extends Controller
     
     public function applyKnife(Request $request)
     {
+        $this->bindOwnSteamId($request);
         $validator = Validator::make($request->all(), [
             'steamid' => 'required|string',
             'weapon_defindex' => 'required|integer',

@@ -116,23 +116,24 @@ class AdminLogController extends Controller
         $formattedData = [];
         foreach ($paginatedGroups as $group) {
             $log = $group['log'];
-            $description = AdminLogHelper::getActionDescription($log);
+            // Plain text built from player/admin names: escape before it goes into the HTML table
+            $description = e(AdminLogHelper::getActionDescription($log));
             
             // Add server count info to description if multiple servers
             if ($group['server_count'] > 1) {
-                $description .= " <span class='badge badge-info'>{$group['server_count']} servers</span>";
+                $description .= " <span class='badge badge-info'>" . (int) $group['server_count'] . " servers</span>";
             }
             
             $formattedData[] = [
                 'id' => $log->id,
-                'admin_name' => "<a href='https://steamcommunity.com/profiles/{$log->admin_steam_id}' target='_blank'>{$log->admin_name}</a>",
-                'action' => $log->action,
+                'admin_name' => "<a href='https://steamcommunity.com/profiles/" . rawurlencode((string) $log->admin_steam_id) . "' target='_blank'>" . e($log->admin_name) . "</a>",
+                'action' => e($log->action),
                 'target_name' => $log->target_steam_id ? 
-                    "<a href='https://steamcommunity.com/profiles/{$log->target_steam_id}' target='_blank'>{$log->target_name}</a>" : 
-                    $log->target_name,
+                    "<a href='https://steamcommunity.com/profiles/" . rawurlencode((string) $log->target_steam_id) . "' target='_blank'>" . e($log->target_name) . "</a>" :
+                    e($log->target_name),
                 'description' => $description,
                 'details' => '<a href="' . route('admin.logs.details', ['id' => $log->id]) . '" class="btn btn-info btn-sm">View Timeline</a>',
-                'ip_address' => $log->ip_address,
+                'ip_address' => e($log->ip_address),
                 'created_at' => $log->created_at->format('Y-m-d H:i:s'),
                 'server_count' => $group['server_count']
             ];
